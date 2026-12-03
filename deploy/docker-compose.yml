@@ -1,0 +1,135 @@
+# HRLPS on one Linux server: database, API, five role apps, https and backups.
+# Run every command from this "deploy" folder. Settings come from ".env".
+
+name: hrlps
+
+x-web: &web
+  restart: unless-stopped
+  depends_on:
+    - api
+
+x-web-build: &web-build
+  context: ..
+  dockerfile: deploy/Dockerfile.web
+
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hrlps
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: hrlps
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hrlps -d hrlps"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      # India time, so "today" on dashboards and reports matches the hospital.
+      TZ: Asia/Kolkata
+      DATABASE_URL: postgresql://hrlps:${POSTGRES_PASSWORD}@db:5432/hrlps?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in deploy/.env}
+      CORS_ORIGINS: https://reception.${DOMAIN},https://doctor.${DOMAIN},https://pharmacy.${DOMAIN},https://lab.${DOMAIN},https://admin.${DOMAIN}
+      TRUST_PROXY: "1"
+      PUBLIC_VERIFY_BASE_URL: https://reception.${DOMAIN}
+      SEED_ADMIN_PASSWORD: ${OWNER_PASSWORD:-}
+      SEED_HOSPITAL_NAME: ${HOSPITAL_NAME:-}
+    volumes:
+      - uploads:/repo/apps/api/uploads
+      - ./transfer:/data
+
+  reception:
+    <<: *web
+    build:
+      <<: *web-build
+      args:
+        APP: reception-web
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN:?Set DOMAIN in deploy/.env}/api
+
+  doctor:
+    <<: *web
+    build:
+      <<: *web-build
+      args:
+        APP: doctor-web
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}/api
+
+  pharmacy:
+    <<: *web
+    build:
+      <<: *web-build
+      args:
+        APP: pharmacy-web
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}/api
+
+  lab:
+    <<: *web
+    build:
+      <<: *web-build
+      args:
+        APP: lab-web
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}/api
+
+  admin:
+    <<: *web
+    build:
+      <<: *web-build
+      args:
+        APP: admin-web
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}/api
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+      - reception
+      - doctor
+      - pharmacy
+      - lab
+      - admin
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  backup:
+    image: postgres:15
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      KEEP_DAYS: "14"
+    entrypoint: ["sh", "/backup.sh"]
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

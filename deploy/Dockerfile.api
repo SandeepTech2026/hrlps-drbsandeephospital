@@ -1,0 +1,36 @@
+# HRLPS API. Build from the project root:
+#   docker compose -f deploy/docker-compose.yml build api
+
+FROM node:22-bookworm-slim AS build
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /repo
+COPY . .
+# Only the API's packages (the web apps are built in Dockerfile.web).
+RUN npm ci --workspace=apps/api --include-workspace-root
+WORKDIR /repo/apps/api
+# "prisma generate" only reads the schema; this address is never contacted.
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate \
+ && npm run build
+
+FROM node:22-bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /repo
+COPY --from=build /repo/package.json ./package.json
+COPY --from=build /repo/node_modules ./node_modules
+COPY --from=build /repo/apps/api/package.json /repo/apps/api/prisma.config.ts ./apps/api/
+COPY --from=build /repo/apps/api/prisma ./apps/api/prisma
+COPY --from=build /repo/apps/api/dist ./apps/api/dist
+# Patient photos are kept in a volume mounted here. The folders Prisma may
+# write its migration engine into are handed to the unprivileged user too.
+RUN mkdir -p /repo/apps/api/uploads /data \
+ && chown -R node:node /repo/apps/api/uploads /data /repo/node_modules/@prisma /repo/node_modules/prisma
+WORKDIR /repo/apps/api
+USER node
+EXPOSE 5000
+# Bring the database up to date, then start the API.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

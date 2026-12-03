@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'">
+  <title>HRLPS</title>
+  <link rel="stylesheet" href="shell.css">
+</head>
+<body>
+  <div class="glow one"></div>
+  <div class="glow two"></div>
+  <main>
+    <div class="panel">
+      <div class="symbol">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16.3a5 5 0 0 1 6 0"/><path d="M12 20h.01"/><path d="M3 3l18 18"/>
+        </svg>
+      </div>
+      <h1 id="heading">Cannot reach HRLPS</h1>
+      <p id="message">This computer could not connect to the hospital's HRLPS server.</p>
+      <ul id="tips">
+        <li>Check that the internet is working on this computer.</li>
+        <li>If other computers are also affected, tell the hospital administrator.</li>
+      </ul>
+      <div class="actions">
+        <button type="button" class="primary" id="retry">Try again</button>
+        <button type="button" class="secondary" id="change" hidden>Change desk</button>
+      </div>
+      <div class="countdown" id="countdown"></div>
+    </div>
+  </main>
+  <footer id="code"></footer>
+  <script src="offline.js"></script>
+</body>
+</html>

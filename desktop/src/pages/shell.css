@@ -1,0 +1,216 @@
+/* Local screens of the HRLPS desktop app. Colours follow the dark theme of
+   the HRLPS web screens so the app feels like one product. */
+:root {
+  --background: #020617;
+  --card: #0f172a;
+  --card-hover: #16213a;
+  --border: #1e293b;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --primary: #3b82f6;
+  --primary-strong: #2563eb;
+  --warning: #fbbf24;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow-x: hidden;
+}
+
+.glow {
+  position: fixed;
+  width: 42vw;
+  height: 42vw;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+}
+.glow.one { top: -14vw; left: -12vw; background: rgba(59, 130, 246, 0.20); }
+.glow.two { bottom: -16vw; right: -12vw; background: rgba(37, 99, 235, 0.18); }
+
+main {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px 72px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 36px;
+}
+.brand img { width: 52px; height: 52px; border-radius: 13px; }
+.brand .name { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+.brand .sub { font-size: 13px; color: var(--muted); }
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.lead {
+  margin: 0 0 32px;
+  color: var(--muted);
+  text-align: center;
+  max-width: 520px;
+}
+
+.desks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 250px));
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 830px;
+}
+
+.desk {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  min-height: 150px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+}
+.desk:hover { background: var(--card-hover); border-color: var(--primary); transform: translateY(-2px); }
+.desk:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.desk:disabled { opacity: 0.55; cursor: progress; transform: none; }
+.desk .icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  color: var(--primary);
+}
+.desk .icon svg { width: 22px; height: 22px; }
+.desk .title { font-size: 17px; font-weight: 600; }
+.desk .text { font-size: 13px; color: var(--muted); }
+
+.note {
+  margin-top: 28px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  max-width: 560px;
+}
+.note kbd {
+  font: inherit;
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.note.warning { color: var(--warning); }
+
+.panel {
+  width: 100%;
+  max-width: 520px;
+  padding: 32px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  text-align: center;
+}
+.panel .symbol {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--warning);
+}
+.panel .symbol svg { width: 28px; height: 28px; }
+.panel h1 { font-size: 22px; }
+.panel p { margin: 0 0 14px; color: var(--muted); user-select: text; }
+.panel .detail {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  user-select: text;
+  word-break: break-word;
+}
+.panel ul { margin: 0 0 22px; padding-left: 20px; text-align: left; color: var(--muted); font-size: 14px; }
+
+.actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+button.primary, button.secondary {
+  font: inherit;
+  font-weight: 600;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button.primary { background: var(--primary); color: #020617; border: 1px solid var(--primary); }
+button.primary:hover { background: #60a5fa; }
+button.secondary { background: transparent; color: var(--foreground); border: 1px solid var(--border); }
+button.secondary:hover { border-color: var(--primary); }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.countdown { margin-top: 16px; font-size: 13px; color: var(--muted); }
+
+footer {
+  position: fixed;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+[hidden] { display: none !important; }
+
+/* Start-up screen shown while the hospital server is being contacted. */
+.splash-icon { width: 72px; height: 72px; border-radius: 18px; margin-bottom: 28px; }
+.spinner {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 16px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }

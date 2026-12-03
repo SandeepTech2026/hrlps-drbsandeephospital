@@ -1,0 +1,50 @@
+# HRLPS web addresses. Caddy obtains and renews the https certificates by
+# itself. DOMAIN and ACME_EMAIL come from deploy/.env.
+{
+	email {$ACME_EMAIL}
+}
+
+(hrlps) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+(screens) {
+	import hrlps
+	header Content-Security-Policy "frame-ancestors 'none'"
+}
+
+reception.{$DOMAIN} {
+	import screens
+	reverse_proxy reception:3000
+}
+
+doctor.{$DOMAIN} {
+	import screens
+	reverse_proxy doctor:3000
+}
+
+pharmacy.{$DOMAIN} {
+	import screens
+	reverse_proxy pharmacy:3000
+}
+
+lab.{$DOMAIN} {
+	import screens
+	reverse_proxy lab:3000
+}
+
+admin.{$DOMAIN} {
+	import screens
+	reverse_proxy admin:3000
+}
+
+api.{$DOMAIN} {
+	import hrlps
+	reverse_proxy api:5000
+}

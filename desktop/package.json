@@ -1,0 +1,19 @@
+{
+  "name": "hrlps-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HRLPS desktop app for Windows. Opens the hospital's hosted HRLPS system in its own window.",
+  "author": "HRLPS",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/config.test.js tests/navigation.test.js",
+    "check": "node scripts/check-config.js",
+    "dist": "node scripts/check-config.js && electron-builder --win nsis --x64",
+    "dist:production": "node scripts/check-config.js --production && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

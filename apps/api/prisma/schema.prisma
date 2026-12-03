@@ -1,0 +1,929 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Hospital {
+  id               String         @id @default(uuid())
+  name             String
+  code             String         @unique
+  email            String?
+  phone            String?
+  address          String?
+  // Printed on receipts, prescriptions and bills. Edited by the owner in
+  // Settings (see hospital.controller.ts). All optional: a line that is not
+  // filled in is simply left off the printed document.
+  city               String?
+  state              String?
+  pincode            String?
+  registrationNumber String?
+  gstin              String?
+  drugLicenceNumber  String?
+  receiptNote        String?
+  // What an OP visit costs and for how many days after a paid visit a
+  // follow-up is free. Set by the owner in Settings; read by op.controller.ts
+  // each time a visit is priced.
+  opFee              Decimal  @default(300) @db.Decimal(12, 2)
+  followUpDays       Int      @default(15)
+  stripeCustomerId String?        @unique
+  isActive         Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  isDeleted        Boolean        @default(false)
+  appointments     Appointment[]
+  auditLogs        AuditLog[]
+  beds             Bed[]
+  branches         Branch[]
+  consultations    Consultation[]
+  departments      Department[]
+  labBills         LabBill[]
+  labOrders        LabOrder[]
+  labTests         LabTest[]
+  medicines        Medicine[]
+  medicineBills    MedicineBill[]
+  opVisits         OpVisit[]
+  patients         Patient[]
+  prescriptions    Prescription[]
+  queueEntries     QueueEntry[]
+  rooms            Room[]
+  services         Service[]
+  subscriptions    Subscription[]
+  suppliers        Supplier[]
+  transactions     Transaction[]
+  users            User[]
+  documentSequences DocumentSequence[]
+}
+
+/// The last number issued for each kind of document (patient code, OP number,
+/// bill number), per hospital and period. See services/sequence.service.ts.
+model DocumentSequence {
+  id         String   @id @default(uuid())
+  hospitalId String
+  key        String
+  period     String
+  lastValue  Int
+  updatedAt  DateTime @default(now())
+  hospital   Hospital @relation(fields: [hospitalId], references: [id])
+
+  @@unique([hospitalId, key, period])
+}
+
+model Subscription {
+  id                   String   @id @default(uuid())
+  hospitalId           String
+  stripeSubscriptionId String   @unique
+  planName             String
+  status               String
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  hospital             Hospital @relation(fields: [hospitalId], references: [id])
+}
+
+model User {
+  id                     String                  @id @default(uuid())
+  username               String                  @unique
+  passwordHash           String
+  role                   Role
+  resetToken             String?
+  resetTokenExpiry       DateTime?
+  createdAt              DateTime                @default(now())
+  isDeleted              Boolean                 @default(false)
+  fullName               String?
+  email                  String?                 @unique
+  phone                  String?
+  specialization         String?
+  branchId               String?
+  departmentId           String?
+  registrationNumber     String?
+  hospitalId             String 
+  appointments           Appointment[]           @relation("DoctorAppointments")
+  auditLogs              AuditLog[]
+  consultations          Consultation[]          @relation("DoctorConsultations")
+  consultationAmendments ConsultationAmendment[]
+  headOfDepartments      Department[]            @relation("DepartmentHead")
+  doctorCommissions      DoctorCommission[]
+  opVisitsAsDoctor       OpVisit[]               @relation("OpVisitDoctor")
+  opVisitsCollected      OpVisit[]               @relation("OpVisitCollector")
+  medicineBillsCollected MedicineBill[]          @relation("MedicineBillCollector")
+  prescriptionsClosed    Prescription[]          @relation("PrescriptionClosedBy")
+  labBillsCollected      LabBill[]               @relation("LabBillCollector")
+  payrolls               Payroll[]
+  queueEntriesAsDoctor   QueueEntry[]            @relation("QueueDoctor")
+  refreshTokens          RefreshToken[]
+  staffAttendances       StaffAttendance[]
+  surgeries              Surgery[]
+  branch                 Branch?                 @relation(fields: [branchId], references: [id])
+  department             Department?             @relation("StaffDepartment", fields: [departmentId], references: [id])
+  hospital               Hospital                @relation(fields: [hospitalId], references: [id])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique
+  userId     String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  key         String           @unique
+  module      String
+  description String?
+  createdAt   DateTime         @default(now())
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([role, permissionId])
+  @@index([role])
+}
+
+model Branch {
+  id           String        @id @default(uuid())
+  name         String
+  code         String        @unique
+  address      String?
+  city         String?
+  phone        String?
+  email        String?
+  isPrimary    Boolean       @default(false)
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  isDeleted    Boolean       @default(false)
+  hospitalId   String 
+  appointments Appointment[]
+  hospital     Hospital      @relation(fields: [hospitalId], references: [id])
+  departments  Department[]
+  patients     Patient[]
+  queueEntries QueueEntry[]
+  users        User[]
+}
+
+model Department {
+  id           String        @id @default(uuid())
+  name         String
+  code         String        @unique
+  description  String?
+  branchId     String?
+  headDoctorId String?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  isDeleted    Boolean       @default(false)
+  hospitalId   String 
+  appointments Appointment[]
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  headDoctor   User?         @relation("DepartmentHead", fields: [headDoctorId], references: [id])
+  hospital     Hospital      @relation(fields: [hospitalId], references: [id])
+  staff        User[]        @relation("StaffDepartment")
+}
+
+model Appointment {
+  id                   String            @id @default(uuid())
+  appointmentNumber    String            @unique
+  patientId            String
+  doctorId             String
+  departmentId         String?
+  branchId             String?
+  scheduledAt          DateTime
+  durationMinutes      Int               @default(15)
+  status               AppointmentStatus @default(SCHEDULED)
+  reason               String?
+  notes                String?
+  createdAt            DateTime          @default(now())
+  isDeleted            Boolean           @default(false)
+  hospitalId           String 
+  branch               Branch?           @relation(fields: [branchId], references: [id])
+  department           Department?       @relation(fields: [departmentId], references: [id])
+  doctor               User              @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  hospital             Hospital          @relation(fields: [hospitalId], references: [id])
+  patient              Patient           @relation(fields: [patientId], references: [id])
+  consultationFollowUp Consultation?     @relation("ConsultationFollowUp")
+
+  @@index([doctorId, scheduledAt])
+  @@index([patientId])
+}
+
+model LabTest {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  name            String
+  category        String?
+  sampleType      String?
+  unit            String?
+  normalRange     String?
+  price           Decimal @db.Decimal(12, 2)
+  turnaroundHours Int?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  isDeleted       Boolean   @default(false)
+  hospitalId      String 
+  /// The billable service this test is ordered and billed as. The Lab Tests
+  /// list is the one place a lab test is created or priced; its Service row
+  /// is kept in step by labtest.controller.ts.
+  serviceId       String?   @unique
+  hospital        Hospital  @relation(fields: [hospitalId], references: [id])
+  service         Service?  @relation(fields: [serviceId], references: [id])
+}
+
+model Patient {
+  id                       String                    @id @default(uuid())
+  patientCode              String                    @unique
+  firstName                String
+  lastName                 String
+  gender                   String
+  dateOfBirth              DateTime
+  mobile                   String
+  address                  String
+  emergencyContact         String?
+  createdAt                DateTime                  @default(now())
+  isDeleted                Boolean                   @default(false)
+  branchId                 String?
+  aadhaar                  String?
+  allergies                String?
+  alternateMobile          String?
+  bloodGroup               String?
+  city                     String?
+  email                    String?
+  emergencyRelation        String?
+  existingDiseases         String?
+  insurancePolicyNumber    String?
+  insuranceProvider        String?
+  maritalStatus            String?
+  middleName               String?
+  nationalId               String?
+  notes                    String?
+  occupation               String?
+  photoUrl                 String?
+  pincode                  String?
+  preferredLanguage        String?
+  state                    String?
+  hospitalId               String 
+  admissions               Admission[]
+  admissionRecommendations AdmissionRecommendation[]
+  appointments             Appointment[]
+  consultations            Consultation[]
+  dischargeBills           DischargeBill[]
+  insuranceClaims          InsuranceClaim[]
+  labBills                 LabBill[]
+  labOrders                LabOrder[]
+  medicineBills            MedicineBill[]
+  notificationLogs         NotificationLog[]
+  opVisits                 OpVisit[]
+  branch                   Branch?                   @relation(fields: [branchId], references: [id])
+  hospital                 Hospital                  @relation(fields: [hospitalId], references: [id])
+  prescriptions            Prescription[]
+  procedureBills           ProcedureBill[]
+  queueEntries             QueueEntry[]
+  referralsOut             ReferralOut[]
+  surgeries                Surgery[]
+}
+
+model OpVisit {
+  id                     String      @id @default(uuid())
+  patientId              String
+  opNumber               String      @unique
+  receiptNumber          String      @unique
+  tokenNumber            String?
+  visitDate              DateTime    @default(now())
+  amountPaid             Decimal @db.Decimal(12, 2)
+  consultationValidUntil DateTime
+  status                 OpStatus
+  isDeleted              Boolean     @default(false)
+  doctorId               String?
+  hospitalId             String 
+  // How the fee was paid and who took it. Null on free follow-ups and on
+  // visits recorded before these columns existed.
+  paymentMode            String?
+  paymentReference       String?
+  collectedById          String?
+  collectedBy            User?       @relation("OpVisitCollector", fields: [collectedById], references: [id])
+  doctor                 User?       @relation("OpVisitDoctor", fields: [doctorId], references: [id])
+  hospital               Hospital    @relation(fields: [hospitalId], references: [id])
+  patient                Patient     @relation(fields: [patientId], references: [id])
+  queueEntry             QueueEntry?
+
+  @@index([hospitalId, visitDate])
+}
+
+model QueueEntry {
+  id          String      @id @default(uuid())
+  opVisitId   String      @unique
+  patientId   String
+  branchId    String?
+  doctorId    String?
+  tokenNumber String
+  status      QueueStatus @default(WAITING)
+  queuedAt    DateTime    @default(now())
+  calledAt    DateTime?
+  completedAt DateTime?
+  createdAt   DateTime    @default(now())
+  isDeleted   Boolean     @default(false)
+  hospitalId  String 
+  branch      Branch?     @relation(fields: [branchId], references: [id])
+  doctor      User?       @relation("QueueDoctor", fields: [doctorId], references: [id])
+  hospital    Hospital    @relation(fields: [hospitalId], references: [id])
+  opVisit     OpVisit     @relation(fields: [opVisitId], references: [id])
+  patient     Patient     @relation(fields: [patientId], references: [id])
+
+  @@index([status])
+  @@index([doctorId])
+  @@index([branchId, queuedAt])
+}
+
+model Consultation {
+  id                       String                    @id @default(uuid())
+  patientId                String
+  doctorId                 String
+  diagnosis                String                    @default("")
+  notes                    String?
+  createdAt                DateTime                  @default(now())
+  isDeleted                Boolean                   @default(false)
+  advice                   String?
+  bpDiastolic              Int?
+  bpSystolic               Int?
+  chiefComplaint           String?
+  completedAt              DateTime?
+  diagnosisIcdCode         String?
+  examination              String?
+  followUpAppointmentId    String?                   @unique
+  heightCm                 Float?
+  historyOfPresentIllness  String?
+  pastMedicalHistory       String?
+  pulse                    Int?
+  queueEntryId             String?                   @unique
+  referralNotes            String?
+  referredDoctorId         String?
+  spo2                     Int?
+  status                   ConsultationStatus        @default(COMPLETED)
+  sugar                    Float?
+  temperature              Float?
+  weightKg                 Float?
+  draftPayload             Json?
+  currentVersion           Int                       @default(1)
+  hospitalId               String 
+  admissionRecommendations AdmissionRecommendation[]
+  doctor                   User                      @relation("DoctorConsultations", fields: [doctorId], references: [id])
+  followUpAppointment      Appointment?              @relation("ConsultationFollowUp", fields: [followUpAppointmentId], references: [id])
+  hospital                 Hospital                  @relation(fields: [hospitalId], references: [id])
+  patient                  Patient                   @relation(fields: [patientId], references: [id])
+  amendments               ConsultationAmendment[]
+  labOrders                LabOrder[]
+  prescriptions            Prescription[]
+  procedureBills           ProcedureBill[]
+  referralsOut             ReferralOut[]
+}
+
+model ConsultationAmendment {
+  id             String       @id @default(uuid())
+  consultationId String
+  versionNumber  Int
+  reason         String
+  changes        Json
+  amendedBy      String
+  amendedAt      DateTime     @default(now())
+  isDeleted      Boolean      @default(false)
+  amendedByUser  User         @relation(fields: [amendedBy], references: [id])
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+}
+
+model AdmissionRecommendation {
+  id             String                        @id @default(uuid())
+  patientId      String
+  consultationId String
+  type           AdmissionRecommendationType
+  reason         String
+  recommendedBy  String
+  status         AdmissionRecommendationStatus @default(PENDING)
+  admissionId    String?                       @unique
+  createdAt      DateTime                      @default(now())
+  isDeleted      Boolean                       @default(false)
+  admission      Admission?                    @relation(fields: [admissionId], references: [id])
+  consultation   Consultation                  @relation(fields: [consultationId], references: [id])
+  patient        Patient                       @relation(fields: [patientId], references: [id])
+}
+
+model ReferralOut {
+  id             String       @id @default(uuid())
+  consultationId String
+  patientId      String
+  hospitalName   String
+  reason         String
+  notes          String?
+  createdBy      String
+  createdAt      DateTime     @default(now())
+  isDeleted      Boolean      @default(false)
+  consultation   Consultation @relation(fields: [consultationId], references: [id])
+  patient        Patient      @relation(fields: [patientId], references: [id])
+}
+
+model Prescription {
+  id             String             @id @default(uuid())
+  consultationId String
+  patientId      String
+  createdAt      DateTime           @default(now())
+  isDeleted      Boolean            @default(false)
+  hospitalId     String 
+  // Set when the pharmacy closes a prescription without a bill (the patient
+  // buys elsewhere, nothing is in stock). The reason is mandatory and the
+  // owner sees every such closure.
+  closedAt       DateTime?
+  closedById     String?
+  closedReason   String?
+  medicineBills  MedicineBill[]
+  closedBy       User?              @relation("PrescriptionClosedBy", fields: [closedById], references: [id])
+  consultation   Consultation       @relation(fields: [consultationId], references: [id])
+  hospital       Hospital           @relation(fields: [hospitalId], references: [id])
+  patient        Patient            @relation(fields: [patientId], references: [id])
+  items          PrescriptionItem[]
+}
+
+model PrescriptionItem {
+  id             String       @id @default(uuid())
+  prescriptionId String
+  medicineName   String
+  dosage         String
+  frequency      String
+  duration       String
+  isDeleted      Boolean      @default(false)
+  afternoonDose  Int          @default(0)
+  instructions   String?
+  medicineId     String?
+  morningDose    Int          @default(0)
+  nightDose      Int          @default(0)
+  quantity       Int?
+  strength       String?
+  medicine       Medicine?    @relation(fields: [medicineId], references: [id])
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
+}
+
+model Medicine {
+  id                String             @id @default(uuid())
+  medicineCode      String?            @unique
+  name              String
+  category          String?
+  manufacturer      String?
+  purchasePrice     Decimal @db.Decimal(12, 2)
+  sellingPrice      Decimal @db.Decimal(12, 2)
+  stockQuantity     Int
+  reorderLevel      Int?               @default(10)
+  batchNumber       String
+  expiryDate        DateTime
+  supplierId        String?
+  supplier          String?
+  status            String?            @default("ACTIVE")
+  createdAt         DateTime           @default(now())
+  isDeleted         Boolean            @default(false)
+  hospitalId        String 
+  hospital          Hospital           @relation(fields: [hospitalId], references: [id])
+  supplierRel       Supplier?          @relation(fields: [supplierId], references: [id])
+  billItems         MedicineBillItem[]
+  prescriptionItems PrescriptionItem[]
+  purchaseItems     PurchaseItem[]
+  stockAdjustments  StockAdjustment[]
+}
+
+model MedicineBill {
+  id               String             @id @default(uuid())
+  patientId        String
+  prescriptionId   String
+  billNumber       String             @unique
+  amount           Decimal @db.Decimal(12, 2)
+  paymentMode      String
+  createdAt        DateTime           @default(now())
+  isDeleted        Boolean            @default(false)
+  hospitalId       String 
+  paymentReference String?
+  collectedById    String?
+  collectedBy      User?              @relation("MedicineBillCollector", fields: [collectedById], references: [id])
+  hospital         Hospital           @relation(fields: [hospitalId], references: [id])
+  patient          Patient            @relation(fields: [patientId], references: [id])
+  prescription     Prescription       @relation(fields: [prescriptionId], references: [id])
+  items            MedicineBillItem[]
+
+  @@index([hospitalId, createdAt])
+}
+
+model MedicineBillItem {
+  id             String       @id @default(uuid())
+  medicineBillId String
+  medicineId     String
+  quantity       Int
+  unitPrice      Decimal @db.Decimal(12, 2)
+  isDeleted      Boolean      @default(false)
+  medicineBill   MedicineBill @relation(fields: [medicineBillId], references: [id])
+  medicine       Medicine     @relation(fields: [medicineId], references: [id])
+}
+
+model Service {
+  id             String          @id @default(uuid())
+  name           String
+  type           ServiceType
+  price          Decimal @db.Decimal(12, 2)
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  isDeleted      Boolean         @default(false)
+  hospitalId     String 
+  labOrders      LabOrder[]
+  procedureBills ProcedureBill[]
+  hospital       Hospital        @relation(fields: [hospitalId], references: [id])
+  labTest        LabTest?
+}
+
+model LabOrder {
+  id             String           @id @default(uuid())
+  patientId      String
+  consultationId String?
+  serviceId      String
+  orderedBy      String
+  status         LabOrderStatus   @default(PENDING)
+  createdAt      DateTime         @default(now())
+  isDeleted      Boolean          @default(false)
+  instructions   String?
+  priority       LabOrderPriority @default(ROUTINE)
+  hospitalId     String 
+  labBills       LabBillItem[]
+  consultation   Consultation?    @relation(fields: [consultationId], references: [id])
+  hospital       Hospital         @relation(fields: [hospitalId], references: [id])
+  patient        Patient          @relation(fields: [patientId], references: [id])
+  service        Service          @relation(fields: [serviceId], references: [id])
+}
+
+model LabBill {
+  id               String        @id @default(uuid())
+  patientId        String
+  billNumber       String        @unique
+  amount           Decimal @db.Decimal(12, 2)
+  paymentMode      String
+  createdAt        DateTime      @default(now())
+  isDeleted        Boolean       @default(false)
+  hospitalId       String 
+  paymentReference String?
+  collectedById    String?
+  collectedBy      User?         @relation("LabBillCollector", fields: [collectedById], references: [id])
+  hospital         Hospital      @relation(fields: [hospitalId], references: [id])
+  patient          Patient       @relation(fields: [patientId], references: [id])
+  items            LabBillItem[]
+
+  @@index([hospitalId, createdAt])
+}
+
+model LabBillItem {
+  id         String   @id @default(uuid())
+  labBillId  String
+  labOrderId String
+  unitPrice  Decimal @db.Decimal(12, 2)
+  isDeleted  Boolean  @default(false)
+  labBill    LabBill  @relation(fields: [labBillId], references: [id])
+  labOrder   LabOrder @relation(fields: [labOrderId], references: [id])
+}
+
+model AuditLog {
+  id         String    @id @default(uuid())
+  userId     String?
+  action     String
+  module     String
+  oldValue   String?
+  newValue   String?
+  timestamp  DateTime  @default(now())
+  ipAddress  String?
+  isDeleted  Boolean   @default(false)
+  userAgent  String?
+  hospitalId String?
+  hospital   Hospital? @relation(fields: [hospitalId], references: [id])
+  user       User?     @relation(fields: [userId], references: [id])
+}
+
+model Room {
+  id          String    @id @default(uuid())
+  roomNumber  String    @unique
+  roomType    String
+  dailyCharge Decimal @db.Decimal(12, 2)
+  floorNumber Int
+  status      String    @default("AVAILABLE")
+  createdAt   DateTime  @default(now())
+  isDeleted   Boolean   @default(false)
+  hospitalId  String?
+  beds        Bed[]
+  hospital    Hospital? @relation(fields: [hospitalId], references: [id])
+}
+
+model Bed {
+  id          String      @id @default(uuid())
+  bedNumber   String      @unique
+  roomId      String
+  bedType     String
+  dailyCharge Decimal @db.Decimal(12, 2)
+  status      String      @default("AVAILABLE")
+  createdAt   DateTime    @default(now())
+  isDeleted   Boolean     @default(false)
+  hospitalId  String?
+  admissions  Admission[]
+  hospital    Hospital?   @relation(fields: [hospitalId], references: [id])
+  room        Room        @relation(fields: [roomId], references: [id])
+}
+
+model Admission {
+  id                    String                   @id @default(uuid())
+  admissionNumber       String                   @unique
+  patientId             String
+  admittingDoctorId     String
+  admissionDate         DateTime                 @default(now())
+  reasonForAdmission    String
+  bedId                 String
+  status                String                   @default("ADMITTED")
+  expectedDischargeDate DateTime?
+  dischargeDate         DateTime?
+  createdAt             DateTime                 @default(now())
+  isDeleted             Boolean                  @default(false)
+  bed                   Bed                      @relation(fields: [bedId], references: [id])
+  patient               Patient                  @relation(fields: [patientId], references: [id])
+  recommendation        AdmissionRecommendation?
+  dischargeBill         DischargeBill?
+}
+
+model Surgery {
+  id            String   @id @default(uuid())
+  surgeryNumber String   @unique
+  patientId     String
+  surgeonId     String
+  surgeryType   String
+  scheduledDate DateTime
+  estimatedCost Decimal @db.Decimal(12, 2)
+  status        String   @default("SCHEDULED")
+  createdAt     DateTime @default(now())
+  isDeleted     Boolean  @default(false)
+  patient       Patient  @relation(fields: [patientId], references: [id])
+  surgeon       User     @relation(fields: [surgeonId], references: [id])
+}
+
+model ProcedureBill {
+  id             String        @id @default(uuid())
+  patientId      String
+  procedureId    String
+  amount         Decimal @db.Decimal(12, 2)
+  billedBy       String
+  createdAt      DateTime      @default(now())
+  isDeleted      Boolean       @default(false)
+  consultationId String?
+  consultation   Consultation? @relation(fields: [consultationId], references: [id])
+  patient        Patient       @relation(fields: [patientId], references: [id])
+  procedure      Service       @relation(fields: [procedureId], references: [id])
+}
+
+model Supplier {
+  id            String     @id @default(uuid())
+  supplierName  String
+  contactPerson String
+  mobile        String
+  email         String?
+  address       String?
+  gstNumber     String?
+  status        String     @default("ACTIVE")
+  createdAt     DateTime   @default(now())
+  isDeleted     Boolean    @default(false)
+  hospitalId    String 
+  medicines     Medicine[]
+  purchases     Purchase[]
+  hospital      Hospital   @relation(fields: [hospitalId], references: [id])
+}
+
+model Purchase {
+  id             String         @id @default(uuid())
+  purchaseNumber String         @unique
+  supplierId     String
+  invoiceNumber  String
+  invoiceDate    DateTime
+  totalAmount    Decimal @db.Decimal(12, 2)
+  status         String         @default("COMPLETED")
+  createdAt      DateTime       @default(now())
+  isDeleted      Boolean        @default(false)
+  supplier       Supplier       @relation(fields: [supplierId], references: [id])
+  items          PurchaseItem[]
+}
+
+model PurchaseItem {
+  id            String   @id @default(uuid())
+  purchaseId    String
+  medicineId    String
+  quantity      Int
+  purchasePrice Decimal @db.Decimal(12, 2)
+  isDeleted     Boolean  @default(false)
+  medicine      Medicine @relation(fields: [medicineId], references: [id])
+  purchase      Purchase @relation(fields: [purchaseId], references: [id])
+}
+
+model StockAdjustment {
+  id             String   @id @default(uuid())
+  medicineId     String
+  quantity       Int
+  adjustmentType String
+  reason         String
+  approvedBy     String
+  createdAt      DateTime @default(now())
+  isDeleted      Boolean  @default(false)
+  medicine       Medicine @relation(fields: [medicineId], references: [id])
+}
+
+model Transaction {
+  id                String    @id @default(uuid())
+  transactionNumber String    @unique
+  category          String
+  amount            Decimal @db.Decimal(12, 2)
+  paymentMode       String
+  sourceModule      String
+  createdAt         DateTime  @default(now())
+  isDeleted         Boolean   @default(false)
+  hospitalId        String?
+  payroll           Payroll?
+  hospital          Hospital? @relation(fields: [hospitalId], references: [id])
+}
+
+model DischargeBill {
+  id             String          @id @default(uuid())
+  billNumber     String          @unique
+  patientId      String
+  admissionId    String          @unique
+  totalAmount    Decimal @db.Decimal(12, 2)
+  paymentMode    String
+  status         String          @default("PAID")
+  createdAt      DateTime        @default(now())
+  isDeleted      Boolean         @default(false)
+  admission      Admission       @relation(fields: [admissionId], references: [id])
+  patient        Patient         @relation(fields: [patientId], references: [id])
+  insuranceClaim InsuranceClaim?
+}
+
+model StaffAttendance {
+  id        String    @id @default(uuid())
+  userId    String
+  date      DateTime  @default(now())
+  status    String
+  checkIn   DateTime?
+  checkOut  DateTime?
+  isDeleted Boolean   @default(false)
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+model DoctorCommission {
+  id            String  @id @default(uuid())
+  doctorId      String
+  serviceType   String
+  commissionPct Float
+  isDeleted     Boolean @default(false)
+  doctor        User    @relation(fields: [doctorId], references: [id])
+}
+
+model Payroll {
+  id            String       @id @default(uuid())
+  userId        String
+  month         String
+  baseSalary    Decimal @db.Decimal(12, 2)
+  commissions   Decimal        @default(0) @db.Decimal(12, 2)
+  deductions    Decimal        @default(0) @db.Decimal(12, 2)
+  netPay        Decimal @db.Decimal(12, 2)
+  status        String       @default("PENDING")
+  transactionId String?      @unique
+  isDeleted     Boolean      @default(false)
+  transaction   Transaction? @relation(fields: [transactionId], references: [id])
+  user          User         @relation(fields: [userId], references: [id])
+}
+
+model InsuranceProvider {
+  id           String           @id @default(uuid())
+  providerName String           @unique
+  contactEmail String?
+  contactPhone String?
+  isActive     Boolean          @default(true)
+  isDeleted    Boolean          @default(false)
+  claims       InsuranceClaim[]
+}
+
+model InsuranceClaim {
+  id              String            @id @default(uuid())
+  claimNumber     String            @unique
+  patientId       String
+  providerId      String
+  dischargeBillId String?           @unique
+  claimAmount     Decimal @db.Decimal(12, 2)
+  approvedAmount  Decimal? @db.Decimal(12, 2)
+  status          String            @default("PENDING")
+  submittedDate   DateTime          @default(now())
+  resolvedDate    DateTime?
+  isDeleted       Boolean           @default(false)
+  dischargeBill   DischargeBill?    @relation(fields: [dischargeBillId], references: [id])
+  patient         Patient           @relation(fields: [patientId], references: [id])
+  provider        InsuranceProvider @relation(fields: [providerId], references: [id])
+}
+
+model NotificationLog {
+  id        String   @id @default(uuid())
+  patientId String
+  channel   String
+  message   String
+  status    String   @default("SENT")
+  sentAt    DateTime @default(now())
+  isDeleted Boolean  @default(false)
+  patient   Patient  @relation(fields: [patientId], references: [id])
+}
+
+model NotificationTemplate {
+  id        String   @id @default(uuid())
+  name      String
+  key       String   @unique
+  channel   String
+  subject   String?
+  body      String
+  isActive  Boolean  @default(true)
+  isDeleted Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  SUPER_ADMIN
+  DOCTOR
+  RECEPTIONIST
+  PHARMACIST
+  LAB_TECHNICIAN
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum OpStatus {
+  NEW_OP_REQUIRED
+  FREE_FOLLOW_UP
+}
+
+enum QueueStatus {
+  WAITING
+  WITH_DOCTOR
+  CONSULTATION_COMPLETED
+  LAB_PENDING
+  PHARMACY_PENDING
+  BILLING_PENDING
+  COMPLETED
+  CANCELLED
+  SKIPPED
+  REFERRED
+}
+
+enum ConsultationStatus {
+  DRAFT
+  COMPLETED
+}
+
+enum AdmissionRecommendationType {
+  IP
+  ICU
+  DAY_CARE
+  OBSERVATION
+  EMERGENCY
+}
+
+enum AdmissionRecommendationStatus {
+  PENDING
+  ADMITTED
+  CANCELLED
+}
+
+enum ServiceType {
+  OP_CONSULTATION
+  LAB_TEST
+  PROCEDURE
+  SCAN
+  OTHER_CHARGE
+}
+
+enum LabOrderStatus {
+  PENDING
+  PAID
+  COMPLETED
+}
+
+enum LabOrderPriority {
+  ROUTINE
+  URGENT
+}

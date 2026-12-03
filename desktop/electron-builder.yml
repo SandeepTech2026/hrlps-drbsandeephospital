@@ -1,0 +1,51 @@
+# Builds the Windows installer:  npm run dist
+# Result: release/HRLPS-Setup-<version>.exe
+
+appId: com.hrlps.desktop
+productName: HRLPS
+copyright: Copyright (c) 2026 HRLPS
+
+directories:
+  output: release
+  buildResources: build
+
+# Only the shell itself goes into the installer. No web app code, no secrets.
+files:
+  - src/**/*
+  - hospital.config.json
+  - package.json
+
+# No auto-update server yet: the screens themselves update from the server.
+publish: null
+
+asar: true
+compression: maximum
+electronLanguages:
+  - en-US
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: HRLPS
+  uninstallDisplayName: HRLPS
+  artifactName: HRLPS-Setup-${version}.${ext}
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+
+# Switch off Electron features this app never needs, so the installed program
+# cannot be used to run other code.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true

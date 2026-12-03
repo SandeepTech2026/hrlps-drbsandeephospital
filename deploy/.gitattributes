@@ -1,0 +1,6 @@
+# These files run on Linux. Keep Unix line endings even on Windows.
+*.sh text eol=lf
+Caddyfile text eol=lf
+Dockerfile.* text eol=lf
+*.yml text eol=lf
+.env.example text eol=lf

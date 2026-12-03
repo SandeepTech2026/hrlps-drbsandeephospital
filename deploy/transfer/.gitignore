@@ -1,0 +1,4 @@
+# Files placed here are visible to the API container at /data
+# (used once, for the optional catalog import). Keep it empty otherwise.
+*
+!.gitignore

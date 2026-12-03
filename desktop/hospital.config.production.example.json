@@ -1,0 +1,10 @@
+{
+  "hospitalName": "Your Hospital Name",
+  "desks": [
+    { "id": "reception", "name": "Reception", "description": "Patient registration, OP billing and queue", "url": "https://reception.yourhospital.in" },
+    { "id": "doctor", "name": "Doctor", "description": "Consultations and prescriptions", "url": "https://doctor.yourhospital.in" },
+    { "id": "pharmacy", "name": "Pharmacy", "description": "Medicine billing and stock", "url": "https://pharmacy.yourhospital.in" },
+    { "id": "lab", "name": "Laboratory", "description": "Lab orders and lab billing", "url": "https://lab.yourhospital.in" },
+    { "id": "admin", "name": "Owner / Admin", "description": "Dashboard, reports, staff and settings", "url": "https://admin.yourhospital.in" }
+  ]
+}

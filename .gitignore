@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+.next/
+.turbo/
+dist/
+*.tsbuildinfo
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Patient uploads (photos) must never be committed
+apps/api/uploads/
+
+# Database backups and code baselines
+*.dump
+*.backup
+_backups/
+
+# Desktop app installer output
+desktop/release/
+
+# Live server settings and backups
+deploy/.env
+deploy/backups/
+catalog.json
+
+.DS_Store
+.claude/

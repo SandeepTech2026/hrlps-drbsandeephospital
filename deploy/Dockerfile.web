@@ -1,0 +1,36 @@
+# HRLPS role apps (reception, doctor, pharmacy, lab, admin).
+# All five are built once in the first stage; the APP argument picks which one
+# an image serves. Build from the project root through docker compose.
+
+FROM node:22-bookworm-slim AS build
+WORKDIR /repo
+COPY . .
+# install-native.js adds two Linux packages the Windows-made lock file omits.
+RUN npm ci && node deploy/install-native.js
+
+# The API address is fixed into the screens at build time.
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_TELEMETRY_DISABLED=1
+RUN test -n "$NEXT_PUBLIC_API_URL" || (echo "NEXT_PUBLIC_API_URL is not set" && exit 1)
+RUN set -e; \
+    for app in reception-web doctor-web pharmacy-web lab-web admin-web; do \
+      npm run build --workspace=apps/$app; \
+      mkdir -p /out/$app; \
+      cp -r apps/$app/.next/standalone/. /out/$app/; \
+      cp -r apps/$app/.next/static /out/$app/apps/$app/.next/static; \
+      if [ -d apps/$app/public ]; then cp -r apps/$app/public /out/$app/apps/$app/public; fi; \
+    done
+
+FROM node:22-bookworm-slim
+ARG APP
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+WORKDIR /srv
+COPY --from=build /out/${APP}/ ./
+WORKDIR /srv/apps/${APP}
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]

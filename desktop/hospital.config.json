@@ -1,0 +1,35 @@
+{
+  "hospitalName": "HRLPS Hospital",
+  "desks": [
+    {
+      "id": "reception",
+      "name": "Reception",
+      "description": "Patient registration, OP billing and queue",
+      "url": "http://localhost:3012"
+    },
+    {
+      "id": "doctor",
+      "name": "Doctor",
+      "description": "Consultations and prescriptions",
+      "url": "http://localhost:3011"
+    },
+    {
+      "id": "pharmacy",
+      "name": "Pharmacy",
+      "description": "Medicine billing and stock",
+      "url": "http://localhost:3013"
+    },
+    {
+      "id": "lab",
+      "name": "Laboratory",
+      "description": "Lab orders and lab billing",
+      "url": "http://localhost:3014"
+    },
+    {
+      "id": "admin",
+      "name": "Owner / Admin",
+      "description": "Dashboard, reports, staff and settings",
+      "url": "http://localhost:3006"
+    }
+  ]
+}
